@@ -1,0 +1,38 @@
+services:
+  app:   
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DB_TYPE: ${DB_TYPE:-redis}
+      HOST: 0.0.0.0  
+      REDIS_DB_URL: redis://redis:6379/0
+      POSTGRES_DB_URL: postgresql://user:pass@postgres:5432/mydb
+      POSTGRES_DB_NAME: mydb
+      ADMIN_POSTGRES_DB_URL: postgresql://user:pass@postgres:5432/mydb
+    profiles: ["default", "postgres", "redis"]
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: mydb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d mydb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    profiles: ["postgres"]
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    profiles: ["redis"]
+
+volumes:
+  postgres_data:
+  redis_data:
