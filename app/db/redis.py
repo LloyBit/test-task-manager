@@ -1,7 +1,8 @@
 import json
 from typing import List, Optional
-import redis
 from uuid import UUID
+
+import redis
 
 from app.db.base import DatabaseInterface
 from app.schemas import Task, TaskUpdate

@@ -1,21 +1,29 @@
-import pytest
-from fastapi.testclient import TestClient
-from unittest.mock import Mock
-import uuid
-from typing import Generator
-import sys
 import os
+import sys
+from typing import Generator
+from unittest.mock import MagicMock, Mock, patch
+import uuid
 
+# Добавляем путь к корневой директории проекта чтобы импортировать main
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from main import app
+from fastapi.testclient import TestClient
+import pytest
+
 from app.db.base import DatabaseInterface, set_database_type
-from app.schemas import Task, Status
+from app.db.postgres import PostgreSQLDatabase
+from app.schemas import Status, Task
+from main import app
 
 
 @pytest.fixture
 def client() -> Generator:
     """Фикстура для тестового клиента FastAPI"""
+    # Убедимся что роутер включен в приложение
+    from app.api import router as tasks_router
+    if not app.routes:
+        app.include_router(tasks_router)
+    
     with TestClient(app) as test_client:
         yield test_client
 
@@ -74,3 +82,47 @@ def setup_test_database():
     db = get_database()
     if hasattr(db, 'redis_client'):
         db.redis_client.flushdb()
+
+
+@pytest.fixture
+def mock_postgres_connection():
+    """Фикстура для мокового подключения к PostgreSQL"""
+    with pytest.MonkeyPatch().context() as m:
+        # Мокаем создание engine
+        m.setattr('app.db.postgres.create_engine', Mock())
+        m.setattr('app.db.postgres.init_db', Mock())
+        yield m
+
+
+@pytest.fixture
+def mock_postgres_db():
+    """Фикстура для моковой PostgreSQL БД (обновленная для контекстного менеджера)"""
+    with patch('app.db.postgres.create_engine') as mock_create_engine:
+        
+        # Создаем мок engine и session
+        mock_engine = MagicMock()
+        mock_session = MagicMock()
+        mock_create_engine.return_value = mock_engine
+        
+        # Создаем экземпляр PostgreSQLDatabase с моковыми зависимостями
+        connection_string = "postgresql://test_user:test_pass@localhost:5432/test_db"
+        db = PostgreSQLDatabase(connection_string)
+        
+        # Создаем правильный контекстный менеджер
+        class MockContextManager:
+            def __init__(self, session):
+                self.session = session
+            
+            def __enter__(self):
+                return self.session
+            
+            def __exit__(self, exc_type, exc_val, exc_tb):
+                if exc_type is not None:
+                    # Если было исключение, вызываем rollback
+                    self.session.rollback()
+                self.session.close()
+        
+        # Заменяем метод get_db_session
+        db.get_db_session = lambda: MockContextManager(mock_session)
+        
+        yield db, mock_session, mock_engine

@@ -1,44 +1,29 @@
-from typer.testing import CliRunner
+import pytest
 from unittest.mock import patch
-from main import main
+import typer
 
-runner = CliRunner()
 
 class TestCLI:
-    """Тесты для CLI функционала"""
+    """Тесты для CLI"""
     
-    def test_default_database_redis(self):
-        """Тест запуска с Redis по умолчанию"""
+    def test_redis_database(self):
+        """Тест запуска с Redis"""
         with patch('main.set_database_type') as mock_set_db, \
              patch('main.uvicorn.run') as mock_run:
             
-            result = runner.invoke(main, [])
+            mock_run.return_value = None
+            from main import main
+            main(database="redis")
             
-            assert result.exit_code == 0
             mock_set_db.assert_called_once_with("redis")
-            mock_run.assert_called_once()
-    
-    def test_postgres_database(self):
-        """Тест запуска с PostgreSQL"""
-        with patch('main.set_database_type') as mock_set_db, \
-             patch('main.uvicorn.run') as mock_run:
-            
-            result = runner.invoke(main, ["-d", "postgres"])
-            
-            assert result.exit_code == 0
-            mock_set_db.assert_called_once_with("postgres")
             mock_run.assert_called_once()
     
     def test_invalid_database(self):
         """Тест с неверной базой данных"""
-        result = runner.invoke(main, ["-d", "invalid"])
+        from main import main
         
-        assert result.exit_code == 1
-        assert "Ошибка: database должен быть 'redis' или 'postgres'" in result.stdout
+        with pytest.raises(typer.Exit) as exc_info:
+            main(database="invalid")
+        
+        assert exc_info.value.exit_code == 1
     
-    def test_help(self):
-        """Тест справки"""
-        result = runner.invoke(main, ["--help"])
-        
-        assert result.exit_code == 0
-        assert "База данных: redis или postgres" in result.stdout

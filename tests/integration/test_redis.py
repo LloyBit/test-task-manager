@@ -1,7 +1,9 @@
-import pytest
 from uuid import uuid4
+
+import pytest
+
 from app.db.redis import RedisDatabase
-from app.schemas import Task, TaskUpdate, Status
+from app.schemas import Status, Task, TaskUpdate
 
 
 class TestRedisDatabase:
@@ -97,7 +99,7 @@ class TestRedisDatabase:
         assert updated_task is not None
         assert updated_task.id == task.id
         assert updated_task.title == "Updated Title"
-        assert updated_task.description == "Original Description"  # Не изменилось
+        assert updated_task.description == "Original Description"
         assert updated_task.status == Status.done
     
     def test_update_nonexistent_task(self, redis_db: RedisDatabase):
@@ -136,3 +138,27 @@ class TestRedisDatabase:
         success = redis_db.delete_task(task_id)
         
         assert success is False
+    
+    def test_from_url_methods(self):
+        """Тест методов создания из URL"""
+        # Тест с redis:// протоколом
+        db1 = RedisDatabase.from_url("redis://localhost:6379/1")
+        assert db1.redis_client.connection_pool.connection_kwargs['db'] == 1
+        
+        # Тест без протокола
+        db2 = RedisDatabase.from_url("localhost:6379/2")
+        assert db2.redis_client.connection_pool.connection_kwargs['db'] == 2
+        
+        # Тест без БД
+        db3 = RedisDatabase.from_url("localhost:6379")
+        assert db3.redis_client.connection_pool.connection_kwargs['db'] == 0
+        
+        # Тест только хост
+        db4 = RedisDatabase.from_url("localhost")
+        assert db4.redis_client.connection_pool.connection_kwargs['host'] == 'localhost'
+        assert db4.redis_client.connection_pool.connection_kwargs['port'] == 6379
+    
+    def test_get_all_tasks_empty(self, redis_db: RedisDatabase):
+        """Тест получения всех задач когда БД пуста"""
+        all_tasks = redis_db.get_all_tasks()
+        assert all_tasks == []

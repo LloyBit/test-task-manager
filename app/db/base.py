@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
 from typing import List, Optional
-from app.schemas import Task, TaskUpdate
-from app.config import settings
 from uuid import UUID
+
+from app.config import settings
+from app.schemas import Task, TaskUpdate
 
 class DatabaseInterface(ABC):
     """Абстрактный интерфейс для работы с базой данных"""

@@ -1,9 +1,10 @@
-import pytest
-from unittest.mock import patch, Mock
-from fastapi.testclient import TestClient
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from app.schemas import Task, Status
+from fastapi.testclient import TestClient
+import pytest
+
+from app.schemas import Status, Task
 
 
 class TestTaskAPI:

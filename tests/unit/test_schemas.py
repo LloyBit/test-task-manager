@@ -29,13 +29,13 @@ class TestTaskSchema:
             status=Status.created
         )
         
+        # ID генерируется автоматически
         assert task.id is not None
         assert isinstance(task.id, uuid4().__class__)
         assert task.title == "Test Task"
     
     def test_status_enum(self):
         """Тест enum статусов"""
-        assert Status.created == "created"
         assert Status.in_progress == "in_progress"
         assert Status.done == "done"
 

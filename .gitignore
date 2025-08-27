@@ -21,7 +21,7 @@ wheels/
 *.egg
 
 # Virtual environments
-.env
+# .env
 .venv
 env/
 venv/
@@ -56,3 +56,6 @@ Thumbs.db
 .coverage
 htmlcov/
 .pytest_cache/
+
+# Linting
+.ruff_cache/

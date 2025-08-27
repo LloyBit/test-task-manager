@@ -1,8 +1,10 @@
+import uuid
+
 from sqlalchemy import Column, Enum as SQLEnum, String
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
+
 from app.schemas import Status
-import uuid
 
 Base = declarative_base()
 

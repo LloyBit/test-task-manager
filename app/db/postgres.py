@@ -1,7 +1,9 @@
 from typing import List, Optional
+from uuid import UUID
+from contextlib import contextmanager
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
-from uuid import UUID
 
 from app.db.base import DatabaseInterface
 from app.db.init_postgres_db import init_db
@@ -16,18 +18,27 @@ class PostgreSQLDatabase(DatabaseInterface):
         try:
             init_db()
         except Exception as e:
-            print(f"⚠️ Предупреждение: {e}")
+            print(f"Предупреждение: {e}")
         
         # Создаем подключение к SQLAlchemy
         self.engine = create_engine(connection_string)
         self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
     
-    def _get_db(self) -> Session:
-        return self.SessionLocal()
+    @contextmanager
+    def get_db_session(self):
+        """Контекстный менеджер для работы с сессией БД"""
+        session = self.SessionLocal()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
     
     def create_task(self, task: Task) -> Task:
-        db = self._get_db()
-        try:
+        with self.get_db_session() as db:
             # Создаем модель - UUID сгенерируется автоматически если не указан
             db_task = TaskModel(
                 id=task.id,  # Если None, PostgreSQL сгенерирует UUID
@@ -36,7 +47,7 @@ class PostgreSQLDatabase(DatabaseInterface):
                 status=task.status
             )
             db.add(db_task)
-            db.commit()
+            db.flush()  # Получаем ID без коммита
             db.refresh(db_task)
             
             # Возвращаем задачу с UUID (новым или переданным)
@@ -46,12 +57,9 @@ class PostgreSQLDatabase(DatabaseInterface):
                 description=db_task.description,
                 status=db_task.status
             )
-        finally:
-            db.close()
     
     def get_all_tasks(self) -> List[Task]:
-        db = self._get_db()
-        try:
+        with self.get_db_session() as db:
             db_tasks = db.query(TaskModel).all()
             return [Task(
                 id=task.id,
@@ -59,12 +67,9 @@ class PostgreSQLDatabase(DatabaseInterface):
                 description=task.description,
                 status=task.status
             ) for task in db_tasks]
-        finally:
-            db.close()
     
     def get_certain_task(self, task_id: UUID) -> Optional[Task]:
-        db = self._get_db()
-        try:
+        with self.get_db_session() as db:
             db_task = db.query(TaskModel).filter(TaskModel.id == task_id).first()
             if db_task:
                 return Task(
@@ -74,12 +79,9 @@ class PostgreSQLDatabase(DatabaseInterface):
                     status=db_task.status
                 )
             return None
-        finally:
-            db.close()
     
     def update_task(self, task_id: UUID, task_update: TaskUpdate) -> Optional[Task]:
-        db = self._get_db()
-        try:
+        with self.get_db_session() as db:
             db_task = db.query(TaskModel).filter(TaskModel.id == task_id).first()
             if not db_task:
                 return None
@@ -88,7 +90,7 @@ class PostgreSQLDatabase(DatabaseInterface):
             for field, value in update_data.items():
                 setattr(db_task, field, value)
             
-            db.commit()
+            db.flush()  # Применяем изменения без коммита
             db.refresh(db_task)
             
             return Task(
@@ -97,17 +99,11 @@ class PostgreSQLDatabase(DatabaseInterface):
                 description=db_task.description,
                 status=db_task.status
             )
-        finally:
-            db.close()
     
     def delete_task(self, task_id: UUID) -> bool:
-        db = self._get_db()
-        try:
+        with self.get_db_session() as db:
             db_task = db.query(TaskModel).filter(TaskModel.id == task_id).first()
             if db_task:
                 db.delete(db_task)
-                db.commit()
                 return True
             return False
-        finally:
-            db.close()

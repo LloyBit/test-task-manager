@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException
-from app.schemas import Task, TaskUpdate
-from app.db.base import get_database
 from typing import List
 from uuid import UUID
+
+from fastapi import APIRouter, HTTPException
+
+from app.db.base import get_database
+from app.schemas import Task, TaskUpdate
 
 router = APIRouter(prefix="/tasks")
 
